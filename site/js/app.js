@@ -20,9 +20,67 @@
   function closeModal() { modal.open && modal.close(); }
   $("#modal-x").addEventListener("click", closeModal);
   modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+  const EGGS = [
+    ["cookies", "Santa’s cookies", "A cookie plate floats around the site. Santa would rather you didn’t."],
+    ["rina", "Rina’s prototype", "Something with gears is begging to be pressed."],
+    ["star", "The Christmas Star", "Touch a star — the logo, Star Plaza, the Magic diagram or a floating one."],
+    ["regs", "Hidden regulations", "Poke the Handbook’s official seal three times. Or catch the floating scroll."],
+    ["santa", "Secret Santa", "December 15 on the calendar — or grab the floating gift."],
+    ["narrator", "The Chronicler’s secret", "Catch the floating quill, or keep asking the narrator (bottom right)."],
+    ["idcard", "Employee ID card", "Download your own ID card in the Handbook."],
+    ["konami", "Cheat code", "↑ ↑ ↓ ↓ ← → ← → B A. Old school."]
+  ];
+  function eggCount() { return (NPI.prefs.get("eggs") || []).length; }
+  function updateTracker() { $("#egg-count").textContent = eggCount(); $("#egg-tracker").classList.toggle("done", eggCount() >= EGGS.length); }
   function egg(id, msg) {
-    const n = NPI.prefs.egg(id);
-    toast(`✦ Easter egg found (${n}/8): ${msg}`);
+    const had = (NPI.prefs.get("eggs") || []).includes(id);
+    const n = NPI.prefs.egg(id); updateTracker();
+    if (!had) {
+      toast(`🥚 Easter egg found (${n}/${EGGS.length}): ${msg}`);
+      const t = $("#egg-tracker"); t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop");
+      if (n === EGGS.length) setTimeout(() => { NPI.fx.starburst(innerWidth / 2, innerHeight / 3); say("All eight eggs. You’ve officially spent more time on this site than Santa has on paperwork, ever. Respect."); }, 1200);
+    }
+    spawnFloaters();
+  }
+  NPI.egg = egg;
+  function trackerModal() {
+    const got = NPI.prefs.get("eggs") || [];
+    openModal(`<h2 id="modal-title">Easter Egg Hunt</h2><p class="lead">${got.length}/${EGGS.length} found. Glowing, floating things are clickable. The Chronicler is not responsible for explosions.</p>
+      <ul class="egg-list">${EGGS.map(([id, name, hint]) => `<li class="${got.includes(id) ? "got" : ""}"><span class="egg-ic">${got.includes(id) ? "✦" : "🥚"}</span><div><b>${esc(name)}</b><br><span>${got.includes(id) ? "Found!" : esc(hint)}</span></div></li>`).join("")}</ul>`);
+  }
+
+  /* Floating collectibles that drift around the page */
+  const FLOATERS = [
+    { k: "cookies", icon: "🍪", label: "Santa’s cookies", act: e => cookieClick() },
+    { k: "rina", icon: "⚙️", label: "Rina’s prototype — do not press", act: e => rinaBoom(e) },
+    { k: "star", icon: "⭐", label: "A fallen piece of the Christmas Star", act: e => starClick(e) },
+    { k: "santa", icon: "🎁", label: "A mysterious Secret Santa gift", act: () => event(15) },
+    { k: "regs", icon: "📜", label: "A scroll of unlisted regulations", act: () => hiddenRegs() },
+    { k: "narrator", icon: "✒️", label: "The Chronicler’s lost quill", act: () => { say(pick(NPI.NARRATOR.hidden)); egg("narrator", "The Chronicler told you a secret."); } },
+    { k: "idcard", icon: "🪪", label: "An unclaimed employee badge", act: () => { location.hash = "#handbook"; setTimeout(() => $("#id-name")?.scrollIntoView({ behavior: "smooth", block: "center" }), 400); say("Your badge is waiting in the Handbook. Fill in your name and download it."); } }
+  ];
+  function spawnFloaters() {
+    const box = $("#float-eggs"); box.innerHTML = "";
+    const got = NPI.prefs.get("eggs") || [];
+    let pool = FLOATERS.filter(f => !got.includes(f.k));
+    if (pool.length < 2) pool = pool.concat(FLOATERS.filter(f => got.includes(f.k)).sort(() => Math.random() - .5));
+    pool = pool.sort(() => Math.random() - .5).slice(0, 2);
+    const moving = NPI.prefs.get("anim") && !NPI.prefs.reduced;
+    pool.forEach((f, i) => {
+      const b = document.createElement("button"); b.className = "floater"; b.type = "button";
+      b.innerHTML = `<span aria-hidden="true">${f.icon}</span><em>${esc(f.label)}</em>`; b.setAttribute("aria-label", f.label + " (easter egg)");
+      b.style.left = (i ? 78 : 6) + "vw"; b.style.top = (i ? 62 : 32) + "vh";
+      b.addEventListener("click", e => { f.act(e); b.classList.add("caught"); setTimeout(spawnFloaters, 900); });
+      box.appendChild(b);
+      if (moving) {
+        const pts = Array.from({ length: 6 }, () => [Math.random() * 82 + 4, Math.random() * 70 + 15]);
+        pts.push(pts[0]);
+        b.animate(pts.map(([x, y]) => ({ left: x + "vw", top: y + "vh" })), { duration: 60000 + Math.random() * 30000, iterations: Infinity, easing: "ease-in-out" });
+      }
+    });
+  }
+  function hiddenRegs() {
+    openModal(`<h2 id="modal-title">Unlisted Regulations</h2><p class="lead">These do not appear in the official handbook. You did not read them here.</p><ul>${NPI.HANDBOOK.hidden.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, () => egg("regs", "Hidden regulations unsealed."));
   }
 
   /* ---------------- HOME ---------------- */
@@ -52,7 +110,7 @@
         <div class="notice-board">
           <h3>Company Announcements</h3>
           ${ann.map((a, i) => `<div class="notice" style="--rot:${[-1.2, .8, -.5, 1.1, -.9][i % 5]}deg"><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join("")}
-          <button class="cookie-jar" id="home-cookies" style="color:#7a1b2b;border-color:#7a1b2b" title="Property of S. Claus. DO NOT TOUCH.">🍪 Santa’s cookie plate — do not touch</button>
+          <button class="cookie-jar egg-hl" id="home-cookies" style="color:#7a1b2b;border-color:#7a1b2b" title="Property of S. Claus. DO NOT TOUCH.">🍪 Santa’s cookie plate — do not touch</button>
         </div>
         <div>
           <div class="ticker card" style="margin-bottom:18px">
@@ -131,9 +189,9 @@
           <h4>Relationships</h4><div class="rel">${s.relationships.map(r => `<b>${esc(r[0])}</b><span>${esc(r[1])}</span>`).join("")}</div>
           <blockquote class="sigquote">“${esc(s.quote)}”</blockquote>
           <p class="profile-narr">Chronicler’s note: ${esc(s.narrator)}</p>
-          ${s.id === "santa" ? `<button class="cookie-jar" id="p-cookies">🍪 Santa’s personal cookie tin</button>` : ""}
-          ${s.id === "rina" ? `<button class="machine-btn" id="p-machine">⚙ Prototype #47 — DO NOT PRESS</button>` : ""}
-          ${s.id === "noelle" ? `<button class="machine-btn" id="p-star">✦ Ask Noelle for a little starfire</button>` : ""}
+          ${s.id === "santa" ? `<button class="cookie-jar egg-hl" id="p-cookies">🍪 Santa’s personal cookie tin</button>` : ""}
+          ${s.id === "rina" ? `<button class="machine-btn egg-hl" id="p-machine">⚙ Prototype #47 — DO NOT PRESS</button>` : ""}
+          ${s.id === "noelle" ? `<button class="machine-btn egg-hl" id="p-star">✦ Ask Noelle for a little starfire</button>` : ""}
         </div>
       </div></article>`, b => {
         $("#p-cookies", b)?.addEventListener("click", cookieClick);
@@ -179,9 +237,9 @@
         <div><h4 class="eyebrow">Activities</h4><ul>${l.acts.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>
         <div><h4 class="eyebrow">Access</h4><p>${esc(l.access)}</p></div>
       </div>
-      ${l.egg === "gear" ? `<button class="machine-btn" id="l-gear">⚙ Pull the big red lever</button>` : ""}
-      ${l.egg === "star" ? `<button class="machine-btn" id="l-star">✦ Reach for the Christmas Star</button>` : ""}
-      ${l.egg === "cookie" ? `<button class="cookie-jar" id="l-cookie">🍪 “Reserved for S. Claus” cookie plate</button>` : ""}
+      ${l.egg === "gear" ? `<button class="machine-btn egg-hl" id="l-gear">⚙ Pull the big red lever</button>` : ""}
+      ${l.egg === "star" ? `<button class="machine-btn egg-hl" id="l-star">✦ Reach for the Christmas Star</button>` : ""}
+      ${l.egg === "cookie" ? `<button class="cookie-jar egg-hl" id="l-cookie">🍪 “Reserved for S. Claus” cookie plate</button>` : ""}
     </article>`, b => {
       $("#l-gear", b)?.addEventListener("click", rinaBoom);
       $("#l-star", b)?.addEventListener("click", starClick);
@@ -214,7 +272,7 @@
           <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(232,201,135,.25)" stroke-width="1"/>
           <polygon points="${pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="rgba(232,201,135,.18)"/>
           ${pos.map((p, i) => `<line class="beam" x1="${cx}" y1="${cy}" x2="${p[0]}" y2="${p[1]}" stroke="${M[i].color}" stroke-width="2" opacity=".7"/>`).join("")}
-          <g class="core" tabindex="0" role="button" aria-label="The Christmas Star" id="magic-core"><circle cx="${cx}" cy="${cy}" r="70" fill="url(#cg)"/>
+          <g class="core egg-core" tabindex="0" role="button" aria-label="The Christmas Star" id="magic-core"><circle cx="${cx}" cy="${cy}" r="70" fill="url(#cg)"/>
             <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="58" fill="#fff6d8">✦</text></g>
           ${M.map((m, i) => `<g class="node" data-m="${m.id}" tabindex="0" role="button" aria-label="${esc(m.name)}">
             <circle cx="${pos[i][0]}" cy="${pos[i][1]}" r="44" fill="#0f251d" stroke="${m.color}" stroke-width="3"/>
@@ -247,7 +305,7 @@
       <article class="handbook">
         <div class="hb-head"><div><span class="eyebrow" style="color:#7a1b2b">North Pole Industries · Document HR-001 · Rev. 1,700</span>
           <h2 style="margin:0">Seasonal Employee Handbook</h2><p style="margin:6px 0 0;font-style:italic">Issued by Elara Evergreen, Executive Manager. Please do not lose this. She will know.</p></div>
-          <button class="seal" id="hb-seal" title="Official seal. Probably shouldn’t click it three times.">APPROVED<br>✦<br>E.E.</button></div>
+          <button class="seal egg-hl" id="hb-seal" title="Official seal. Probably shouldn’t click it three times.">APPROVED<br>✦<br>E.E.</button></div>
         <div class="hb-grid">
           <section><h3>1. Departments &amp; Occupations</h3><table><tbody>${H.departments.map(d => `<tr><th scope="row">${esc(d[0])}</th><td>${esc(d[1])}</td></tr>`).join("")}</tbody></table></section>
           <section><h3>2. Wages</h3><table><thead><tr><th>Type</th><th>Rate</th></tr></thead><tbody>
@@ -270,7 +328,7 @@
               <input id="id-role" maxlength="32" placeholder="Role (e.g. Seasonal Toy Assistant)" aria-label="Your role">
               <select id="id-dept" aria-label="Department"></select></span></label>
             <canvas id="id-canvas" width="1000" height="600" style="width:100%;border-radius:12px;margin:10px 0" aria-label="Preview of your employee ID card"></canvas>
-            <button class="btn red" id="id-dl">Download my ID card</button></section>
+            <button class="btn red egg-hl" id="id-dl">Download my ID card</button></section>
         </div>
       </article></div>`;
     NPI.ui.calculator($("#calc", el)); NPI.ui.idCard(el);
@@ -304,7 +362,7 @@
       <span class="eyebrow">December ${d}</span><h2 id="modal-title">${esc(e.t)}</h2><p class="lead" style="font-size:1.12rem">${esc(e.d)}</p>
       <h4 class="eyebrow">Location</h4><p>${loc ? `<button class="chip char" data-loc="${loc.id}">${esc(loc.name)}</button>` : esc(e.loc)}</p>
       <h4 class="eyebrow">Characters</h4><p>${charChips(e.chars)}</p>
-      ${d === 15 ? `<div class="card" style="margin-top:12px"><h4 class="eyebrow">Secret Santa Randomizer</h4><div id="ss-out"></div><button class="btn gold" id="ss-go">Draw names</button></div>` : ""}
+      ${d === 15 ? `<div class="card" style="margin-top:12px"><h4 class="eyebrow">Secret Santa Randomizer</h4><div id="ss-out"></div><button class="btn gold egg-hl" id="ss-go">Draw names</button></div>` : ""}
     </article>`, b => {
       const go = $("#ss-go", b); if (!go) return;
       go.addEventListener("click", () => {
@@ -326,7 +384,7 @@
   /* ---------------- INCIDENTS ---------------- */
   function incidents(el) {
     const depts = [...new Set(NPI.INCIDENTS.map(i => i.dept))];
-    el.innerHTML = `<div class="sec wrap">${head("Health &amp; Safety", "Workplace Incident Reports", "A searchable database of everything that went wrong this season. Contains strong language. Names have not been changed. Nobody here is innocent.")}
+    el.innerHTML = `<div class="sec wrap">${head("Health &amp; Safety", "Workplace Incident Reports", "A searchable database of everything that went wrong this season. Names have not been changed. Nobody here is innocent.")}
       <div class="inc-tools"><input type="search" id="inc-q" placeholder="Search reports…" aria-label="Search incident reports">
       <select id="inc-d" aria-label="Filter by department"><option value="">All departments</option>${depts.map(d => `<option>${esc(d)}</option>`).join("")}</select>
       <button class="btn ghost" id="inc-rand">Random incident</button></div>
@@ -359,7 +417,7 @@
           <p>A relaxed, non-canon introduction under the Christmas Star. Meet the staff one by one, ask questions, and get a feel for everyone before your first real shift.</p>
           ${storyBtn("Start Preview")}</div></article>
       </div>
-      <p class="map-note" style="margin-top:22px">Rated 18+. Adult humour and mature themes. Romance is optional and always mutual — everyone in town has a life of their own.</p></div>`;
+      <p class="map-note" style="margin-top:22px">Workplace comedy for everyone. Romance is optional and always mutual — everyone in town has a life of their own.</p></div>`;
   }
 
   /* ---------------- ROUTER ---------------- */
@@ -398,7 +456,7 @@
     document.body.classList.toggle("no-anim", !anim);
   }
   $("#pref-snow").addEventListener("click", () => { NPI.prefs.set("snow", !NPI.prefs.get("snow")); applyPrefs(); });
-  $("#pref-anim").addEventListener("click", () => { NPI.prefs.set("anim", !NPI.prefs.get("anim")); applyPrefs(); });
+  $("#pref-anim").addEventListener("click", () => { NPI.prefs.set("anim", !NPI.prefs.get("anim")); applyPrefs(); spawnFloaters(); });
   $("#pref-music").addEventListener("click", () => {
     const on = !NPI.prefs.get("music"); NPI.prefs.set("music", on); applyPrefs();
     on ? NPI.audio.play() : NPI.audio.stop();
@@ -411,7 +469,8 @@
   $("#chron-close").addEventListener("click", () => ($("#chron-bubble").hidden = true));
   $("#brand-star").addEventListener("click", e => { e.preventDefault(); starClick(e); });
   $("#joke-btn").addEventListener("click", () => say(pick(NPI.NARRATOR.jokes)));
-  $("#regs-btn").addEventListener("click", () => openModal(`<h2 id="modal-title">Unlisted Regulations</h2><p class="lead">These do not appear in the official handbook. You did not read them here.</p><ul>${NPI.HANDBOOK.hidden.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, () => egg("regs", "Hidden regulations unsealed.")));
+  $("#regs-btn").addEventListener("click", hiddenRegs);
+  $("#egg-tracker").addEventListener("click", trackerModal);
   $("#foot-whisper").addEventListener("mouseenter", () => say("Oh, you found my footer. I live here. It’s small, but the rent is free.", 5000));
   // Konami code → hidden narrator message
   const K = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]; let kp = 0;
@@ -423,8 +482,21 @@
   function boot() {
     applyPrefs(); route();
     setTimeout(() => $("#loader").classList.add("done"), 500);
-    if (!NPI.prefs.get("age")) { $("#agegate").hidden = false; $("#ag-yes").focus(); }
+    updateTracker(); spawnFloaters();
+    if (!NPI.prefs.get("intro")) { $("#intro").hidden = false; setTimeout(() => $("#in-name").focus({ preventScroll: true }), 2000); }
   }
-  $("#ag-yes").addEventListener("click", () => { NPI.prefs.set("age", true); $("#agegate").hidden = true; say("Welcome to North Pole Industries. I’m the narrator. I’ll be judging you quietly from the corner. Click me if you get lonely."); });
+  function closeIntro(signed) {
+    const name = $("#in-name").value.trim();
+    if (name) NPI.prefs.set("name", name);
+    NPI.prefs.set("intro", true);
+    const intro = $("#intro"); intro.classList.add("leaving");
+    const seal = $("#in-accept").getBoundingClientRect();
+    if (signed) NPI.fx.starburst(seal.left + seal.width / 2, seal.top + seal.height / 2);
+    setTimeout(() => { intro.hidden = true; intro.classList.remove("leaving"); }, 700);
+    setTimeout(() => say(name ? `Welcome aboard, ${name}. I’m the narrator. I’ll be judging you quietly from the corner. Psst — glowing, floating things are easter eggs.` : "Welcome to North Pole Industries. I’m the narrator. Psst — glowing, floating things are easter eggs. Go on. Click one."), 900);
+  }
+  $("#in-accept").addEventListener("click", () => closeIntro(true));
+  $("#in-skip").addEventListener("click", () => closeIntro(false));
+  $("#in-name").addEventListener("keydown", e => { if (e.key === "Enter") closeIntro(true); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

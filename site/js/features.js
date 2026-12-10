@@ -130,18 +130,17 @@
       ctx.fillStyle = "#b9c4bb"; ctx.font = "500 22px Montserrat, sans-serif";
       ctx.fillText("Department: " + dpt.value, 330, 340); ctx.fillText("Clearance: Snowflake (Level 1)", 330, 376); ctx.fillText("Valid: Dec 1 – Dec 25 · " + serial, 330, 412);
       ctx.fillStyle = "#E8C987"; ctx.font = "italic 26px Lora, serif"; ctx.fillText("“I applied for a part-time job, not to save Christmas!”", 48, H - 60);
-      // 18+ dot
-      ctx.beginPath(); ctx.arc(W - 70, 200, 32, 0, 6.283); ctx.fillStyle = "#9D2638"; ctx.fill(); ctx.strokeStyle = "#E8C987"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "800 20px Montserrat, sans-serif"; ctx.textAlign = "center"; ctx.fillText("18+", W - 70, 201); ctx.textAlign = "left";
       // barcode
       let x = W - 330; ctx.fillStyle = "#F7F4ED"; while (x < W - 60) { const w = ((x * 7 + name.length) % 3) + 1; ctx.fillRect(x, 440, w * 2, 44); x += w * 2 + 3; }
     }
+    if (!nm.value && NPI.prefs.get("name")) nm.value = NPI.prefs.get("name");
     [nm, rl, dpt].forEach(e => e.addEventListener("input", draw));
     $("#id-dl", root).addEventListener("click", () => {
       draw();
       const a = document.createElement("a"); a.download = "NPI_employee_id_" + (nm.value || "new_employee").replace(/\W+/g, "_") + ".png";
       a.href = cv.toDataURL("image/png"); document.body.appendChild(a); a.click(); a.remove();
       say("ID card issued. Laminated by Elara, judged by Vesper, lost by you within the week.");
+      NPI.egg && NPI.egg("idcard", "Official badge issued. Try not to lose it.");
     });
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(draw);
   }

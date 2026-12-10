@@ -9,7 +9,7 @@ window.NPI = window.NPI || {};
 
 NPI.CONFIG = {
   /* Paste the OOC story URL here when it exists. Empty = buttons show "coming soon". */
-  STORY_URL: "",
+  STORY_URL: "https://ooc.ai/s/6b1b231655804da4fabae7c7?ref_code=X2RCUB9E",
   /* Assets are loaded relative to the repo first, then from raw GitHub as a fallback. */
   ASSET_BASE: "../",
   ASSET_FALLBACK: "https://raw.githubusercontent.com/ChocoOOC/santa-images/main/",

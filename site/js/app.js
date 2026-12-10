@@ -60,23 +60,23 @@
     { k: "idcard", icon: "🪪", label: "An unclaimed employee badge", act: () => { location.hash = "#handbook"; setTimeout(() => $("#id-name")?.scrollIntoView({ behavior: "smooth", block: "center" }), 400); say("Your badge is waiting in the Handbook. Fill in your name and download it."); } }
   ];
   function spawnFloaters() {
-    const box = $("#float-eggs"); box.innerHTML = "";
+    document.querySelectorAll(".floater").forEach(f => f.remove());
+    const view = document.querySelector(".view:not([hidden])"); if (!view) return;
     const got = NPI.prefs.get("eggs") || [];
-    let pool = FLOATERS.filter(f => !got.includes(f.k));
-    if (pool.length < 2) pool = pool.concat(FLOATERS.filter(f => got.includes(f.k)).sort(() => Math.random() - .5));
-    pool = pool.sort(() => Math.random() - .5).slice(0, 2);
-    const moving = NPI.prefs.get("anim") && !NPI.prefs.reduced;
-    pool.forEach((f, i) => {
+    let pool = FLOATERS.filter(f => !got.includes(f.k)).sort(() => Math.random() - .5);
+    pool = pool.concat(FLOATERS.filter(f => got.includes(f.k)).sort(() => Math.random() - .5));
+    const n = Math.max(3, Math.min(4, Math.round(view.offsetHeight / 700)));
+    pool.slice(0, n).forEach((f, i) => {
       const b = document.createElement("button"); b.className = "floater"; b.type = "button";
       b.innerHTML = `<span aria-hidden="true">${f.icon}</span><em>${esc(f.label)}</em>`; b.setAttribute("aria-label", f.label + " (easter egg)");
-      b.style.left = (i ? 78 : 6) + "vw"; b.style.top = (i ? 62 : 32) + "vh";
+      const left = i % 2 === 0;
+      b.style.top = Math.min(94, ((i + 0.5) / n) * 100 + (Math.random() * 10 - 5)) + "%";
+      b.style.left = (left ? 2.5 + Math.random() * 3 : 93 - Math.random() * 3) + "%";
+      b.style.setProperty("--dx", (left ? 1 : -1) * (14 + Math.random() * 18) + "px");
+      b.style.setProperty("--dy", (10 + Math.random() * 16) + "px");
+      b.style.animationDelay = (-Math.random() * 8) + "s";
       b.addEventListener("click", e => { f.act(e); b.classList.add("caught"); setTimeout(spawnFloaters, 900); });
-      box.appendChild(b);
-      if (moving) {
-        const pts = Array.from({ length: 6 }, () => [Math.random() * 82 + 4, Math.random() * 70 + 15]);
-        pts.push(pts[0]);
-        b.animate(pts.map(([x, y]) => ({ left: x + "vw", top: y + "vh" })), { duration: 60000 + Math.random() * 30000, iterations: Infinity, easing: "ease-in-out" });
-      }
+      view.appendChild(b);
     });
   }
   function hiddenRegs() {
@@ -435,6 +435,7 @@
     if (sub) {
       if (v === "staff") profile(sub); else if (v === "town") showLocation(sub); else if (v === "lore") setTimeout(() => scrollLore(sub), 60); else if (v === "calendar") event(+sub);
     } else { closeModal(); window.scrollTo({ top: 0, behavior: "auto" }); $("#main").focus({ preventScroll: true }); }
+    setTimeout(spawnFloaters, 60);
     if (!seen.has(v)) { seen.add(v); setTimeout(() => sayFor(v), 900); }
   }
   addEventListener("hashchange", route);
